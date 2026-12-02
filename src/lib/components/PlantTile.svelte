@@ -26,10 +26,11 @@
 	} = $props();
 
 	const plant = $derived(plants[0]);
-	// Tapped and not yet reloaded: the tile shows it straight away ('none': undone),
+	// Tapped and not yet reloaded (null: undone): the tile shows it straight away,
 	// and goes back if the server says no.
-	let pending = $state<Check | 'none' | null>(null);
-	const checked = $derived(pending === null ? plant.checked : pending === 'none' ? null : pending);
+	let pending = $state<Check | null>();
+	const checked = $derived(pending === undefined ? plant.checked : pending);
+	const tapped = { '?/water': 'watered', '?/damp': 'damp', '?/undo': null } as const;
 	const name = $derived(stackName(plants));
 	const late = $derived(checked ? 0 : Math.max(...plants.map((p) => daysBetween(p.dueOn, today))));
 </script>
@@ -39,12 +40,11 @@
 	class="tile"
 	data-checked={checked}
 	use:enhance={({ submitter, cancel }) => {
-		if (pending !== null) return cancel();
-		const action = submitter?.getAttribute('formaction') ?? '';
-		pending = action.endsWith('undo') ? 'none' : action.endsWith('damp') ? 'damp' : 'watered';
+		if (pending !== undefined) return cancel();
+		pending = tapped[submitter?.getAttribute('formaction') as keyof typeof tapped];
 		return async ({ update }) => {
 			await update({ reset: false });
-			pending = null;
+			pending = undefined;
 		};
 	}}
 >
