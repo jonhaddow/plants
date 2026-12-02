@@ -25,24 +25,26 @@
 		onsplit?: () => void;
 	} = $props();
 
-	let busy = $state(false);
 	const plant = $derived(plants[0]);
+	// Tapped and not yet reloaded: the tile shows it straight away ('none': undone),
+	// and goes back if the server says no.
+	let pending = $state<Check | 'none' | null>(null);
+	const checked = $derived(pending === null ? plant.checked : pending === 'none' ? null : pending);
 	const name = $derived(stackName(plants));
-	const late = $derived(
-		plant.checked ? 0 : Math.max(...plants.map((p) => daysBetween(p.dueOn, today)))
-	);
+	const late = $derived(checked ? 0 : Math.max(...plants.map((p) => daysBetween(p.dueOn, today))));
 </script>
 
 <form
 	method="POST"
 	class="tile"
-	class:busy
-	data-checked={plant.checked}
-	use:enhance={() => {
-		busy = true;
+	data-checked={checked}
+	use:enhance={({ submitter, cancel }) => {
+		if (pending !== null) return cancel();
+		const action = submitter?.getAttribute('formaction') ?? '';
+		pending = action.endsWith('undo') ? 'none' : action.endsWith('damp') ? 'damp' : 'watered';
 		return async ({ update }) => {
 			await update({ reset: false });
-			busy = false;
+			pending = null;
 		};
 	}}
 >
@@ -58,15 +60,15 @@
 		</span>
 	{/if}
 
-	{#if plant.checked}
+	{#if checked}
 		{#each plants as p (p.id)}<input type="hidden" name="checkId" value={p.checkId} />{/each}
 		<button
 			class="main"
 			formaction="?/undo"
-			aria-label="Undo {plant.checked === 'watered' ? `watering ${name}` : `${name} still damp`}"
+			aria-label="Undo {checked === 'watered' ? `watering ${name}` : `${name} still damp`}"
 		></button>
 		<span class="done">
-			{#if plant.checked === 'watered'}
+			{#if checked === 'watered'}
 				<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
 					<path d="M12 3.5c3 3.6 6 7 6 10.3a6 6 0 0 1-12 0c0-3.3 3-6.7 6-10.3Z" />
 				</svg>
@@ -249,9 +251,6 @@
 	}
 	[data-checked='damp'] .done {
 		background: rgb(150 108 40 / 0.82);
-	}
-	.busy {
-		opacity: 0.6;
 	}
 	@keyframes fade {
 		from {

@@ -31,6 +31,33 @@ test('tapping a tile waters it, and tapping again undoes it', async ({ page }) =
 	await expect(page.getByText('5 plants need water')).toBeVisible();
 });
 
+test('a tile shows it’s watered on the tap, and goes back if the server says no', async ({
+	page
+}) => {
+	await open(page, '/');
+	let answer = () => {};
+	await page.route(
+		(url) => url.search === '?/water',
+		async (route) => {
+			await new Promise<void>((r) => (answer = r));
+			await route.fulfill({
+				contentType: 'application/json',
+				body: JSON.stringify({
+					type: 'failure',
+					status: 404,
+					data: '[{"error":1},"That plant has gone"]'
+				})
+			});
+		}
+	);
+	await page.getByRole('button', { name: 'Watered Fern' }).click();
+	// Before the server answers.
+	await expect(page.getByRole('button', { name: 'Undo watering Fern' })).toBeVisible();
+	answer();
+	await expect(page.getByRole('button', { name: 'Watered Fern' })).toBeVisible();
+	await expect(page.getByRole('alert')).toHaveText('That plant has gone');
+});
+
 test('still damp puts it off for a few days, and Undo puts it back', async ({ page }) => {
 	await open(page, '/');
 	await page.getByRole('button', { name: 'Basil is still damp' }).click();
