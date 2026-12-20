@@ -5,7 +5,12 @@ import { stackName } from '../stacks.ts';
 import type { Check, Done } from '../watering.ts';
 import { getPlant, recordCheck, undoCheck } from './plants.ts';
 
-const ids = (form: FormData, name: string) => form.getAll(name).map(Number);
+const ids = (form: FormData, name: string) =>
+	form
+		.getAll(name)
+		.map(Number)
+		.filter((n) => Number.isInteger(n) && n > 0)
+		.slice(0, 100);
 
 // One plant, or a stack of them (Today's grid stacks plants watered together).
 // A plant's page can give an earlier `day` for a watering nobody tapped
