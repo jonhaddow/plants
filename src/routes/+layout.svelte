@@ -1,13 +1,7 @@
 <script lang="ts">
 	import type { LayoutProps } from './$types';
 	import { browser } from '$app/env';
-	import {
-		afterNavigate,
-		beforeNavigate,
-		invalidateAll,
-		onNavigate,
-		snapshot
-	} from '$app/navigation';
+	import { afterNavigate, beforeNavigate, refreshAll, onNavigate, snapshot } from '$app/navigation';
 	import { navigating, page, updated } from '$app/state';
 	import Skeleton from '#lib/components/Skeleton.svelte';
 	// Served with the app (not Google Fonts): no extra connections before text shows.
@@ -74,13 +68,10 @@
 	// the page's data in parallel so fresh numbers don't wait on the version check.
 	function onVisible() {
 		if (document.visibilityState !== 'visible') return;
-		if (data.user) void invalidateAll().catch(() => {});
-		void updated
-			.check()
-			.then((changed) => {
-				if (changed) location.reload();
-			})
-			.catch(() => {});
+		if (data.user) void refreshAll();
+		void updated.check().then((changed) => {
+			if (changed) location.reload();
+		});
 	}
 
 	// Keep the home-screen icon's badge equal to how many plants need water.
