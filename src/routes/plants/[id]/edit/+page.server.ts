@@ -18,7 +18,7 @@ export const actions: Actions = {
 		const plant = await getPlant(locals.db, id);
 		if (!plant) error(404, 'No such plant');
 		const form = await request.formData();
-		const photo = photoFrom(form);
+		const photo = await photoFrom(form);
 		if (photo === 'invalid') return fail(400, { error: 'That photo didn’t work; try another' });
 		const input = await readPlantForm(locals.db, form);
 		if ('error' in input) return fail(400, { error: input.error });
