@@ -12,7 +12,6 @@ export const GET: RequestHandler = async ({ params, locals }) => {
 			'content-type': allowed ? photo.type : 'application/octet-stream',
 			'cache-control': 'private, max-age=31536000, immutable',
 			'content-security-policy': "sandbox; default-src 'none'",
-			'x-content-type-options': 'nosniff',
 			...(allowed ? {} : { 'content-disposition': 'attachment' })
 		}
 	});

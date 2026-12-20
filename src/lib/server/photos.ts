@@ -62,7 +62,7 @@ export function sniffImageType(bytes: Uint8Array): string | null {
 export async function photoFrom(form: FormData): Promise<PhotoUpload | 'invalid' | null> {
 	const file = form.get('photo');
 	if (!(file instanceof File) || file.size === 0) return null;
-	if (!ALLOWED_PHOTO_TYPES.has(file.type) || file.size > MAX_BYTES) return 'invalid';
+	if (file.size > MAX_BYTES) return 'invalid';
 	const bytes = new Uint8Array(await file.arrayBuffer());
 	const type = sniffImageType(bytes);
 	if (!type) return 'invalid';

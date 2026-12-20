@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { testDb } from './test-db.ts';
+import { photo as photoTable } from './db/schema.ts';
 import { deletePhoto, getPhoto, photoFrom, savePhoto, sniffImageType } from './photos.ts';
+import { GET } from '../../routes/photos/[key]/+server.ts';
 
 const JPEG = Uint8Array.from({ length: 100_000 }, (_, i) =>
 	i === 0 ? 0xff : i === 1 ? 0xd8 : i === 2 ? 0xff : (i * 7919) % 256
@@ -46,8 +48,35 @@ describe('photos', () => {
 		form.set('photo', new File([JPEG], 'p.jpg', { type: 'image/jpeg' }));
 		expect(await photoFrom(form)).toEqual({ bytes: JPEG, type: 'image/jpeg' });
 
-		// Stores the sniffed type rather than a mismatched declared image type.
+		// Stores the sniffed type rather than a mismatched or alias declared type.
 		form.set('photo', new File([PNG], 'p.jpg', { type: 'image/jpeg' }));
 		expect(await photoFrom(form)).toEqual({ bytes: PNG, type: 'image/png' });
+
+		form.set('photo', new File([JPEG], 'p.jpg', { type: '' }));
+		expect(await photoFrom(form)).toEqual({ bytes: JPEG, type: 'image/jpeg' });
+	});
+
+	it('sandboxes photo responses and forces attachment for legacy non-raster rows', async () => {
+		const db = await testDb();
+		const jpgKey = await savePhoto(db, { bytes: PNG, type: 'image/png' });
+		const svgKey = 'legacy-svg';
+		await db.insert(photoTable).values({
+			key: svgKey,
+			type: 'image/svg+xml',
+			data: new TextEncoder().encode('<svg></svg>').toBase64()
+		});
+
+		const call = (key: string) =>
+			GET({ params: { key }, locals: { db } } as unknown as Parameters<typeof GET>[0]);
+
+		const ok = await call(jpgKey);
+		expect(ok.headers.get('content-type')).toBe('image/png');
+		expect(ok.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'");
+		expect(ok.headers.get('content-disposition')).toBeNull();
+
+		const legacy = await call(svgKey);
+		expect(legacy.headers.get('content-type')).toBe('application/octet-stream');
+		expect(legacy.headers.get('content-security-policy')).toBe("sandbox; default-src 'none'");
+		expect(legacy.headers.get('content-disposition')).toBe('attachment');
 	});
 });
